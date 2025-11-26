@@ -47,7 +47,48 @@
     i.internal_tags as internalTagsString,
     <include refid="issueImpactsColumns"/>
     <include refid="ruleDefaultImpactsColumns"/>
-    <include refid="isNewCodeReferenceIssue"/>
+    <include refid="isNewCodeReferenceIssue"/>,
+    <include refid="linkedTicketStatus"/>
+  </sql>
+
+  <sql id="issueColumnsNoRulesColumn">
+    i.kee as kee,
+    i.rule_uuid as ruleUuid,
+    i.severity as severity,
+    i.manual_severity as manualSeverity,
+    i.message as message,
+    i.message_formattings as messageFormattings,
+    i.line as line,
+    i.locations as locations,
+    i.gap as gap,
+    i.effort as effort,
+    i.status as status,
+    i.resolution as resolution,
+    i.checksum as checksum,
+    i.assignee as assigneeUuid,
+    i.author_login as authorLogin,
+    i.tags as tagsString,
+    i.rule_description_context_key as ruleDescriptionContextKey,
+    i.issue_creation_date as issueCreationTime,
+    i.issue_update_date as issueUpdateTime,
+    i.issue_close_date as issueCloseTime,
+    i.created_at as createdAt,
+    i.updated_at as updatedAt,
+    i.clean_code_attribute as cleanCodeAttribute,
+    p.kee as componentKey,
+    i.component_uuid as componentUuid,
+    p.path as filePath,
+    root.kee as projectKey,
+    i.project_uuid as projectUuid,
+    i.issue_type as type,
+    i.quick_fix_available as quickFixAvailable,
+    i.code_variants as codeVariantsString,
+    i.prioritized_rule as prioritizedRule,
+    i.from_sonarqube_update as fromSonarQubeUpdate,
+    i.internal_tags as internalTagsString,
+    <include refid="issueImpactsColumns"/>
+    <include refid="isNewCodeReferenceIssue"/>,
+    <include refid="linkedTicketStatus"/>
   </sql>
 
    <sql id="issueColumnsInInnerQuery">
@@ -92,6 +133,10 @@
   </sql>
   <sql id="isNewCodeReferenceIssue">
     n.uuid is not null as isNewCodeReferenceIssue
+  </sql>
+
+  <sql id="linkedTicketStatus">
+    case when jwir.resource_id is null then 'NOT_LINKED' else 'LINKED' end as linkedTicketStatus
   </sql>
 
   <sql id="sortColumn">
@@ -143,6 +188,17 @@
                 javaType="java.util.Set" ofType="Impact">
       <result property="softwareQuality" column="rdi_softwareQuality"/>
       <result property="severity" column="rdi_severity"/>
+    </collection>
+  </resultMap>
+
+  <resultMap id="issueWithoutRuleInfoResultMap" type="IssueWithoutRuleInfo" autoMapping="true">
+    <id property="kee" column="kee"/>
+
+    <collection property="impacts" column="ii_softwareQuality" notNullColumn="ii_softwareQuality"
+                javaType="java.util.Set" ofType="Impact">
+      <result property="softwareQuality" column="ii_softwareQuality"/>
+      <result property="severity" column="ii_severity"/>
+      <result property="manualSeverity" column="ii_manualSeverity"/>
     </collection>
   </resultMap>
 
@@ -287,34 +343,32 @@
     left join new_code_reference_issues n on i.kee = n.issue_key
     left outer join issues_impacts ii on i.kee = ii.issue_key
     left outer join rules_default_impacts rdi on r.uuid = rdi.rule_uuid
+    left join jira_work_items_resources jwir on jwir.resource_id = i.kee and jwir.resource_type = 'SONAR_ISSUE'
     where i.kee=#{kee,jdbcType=VARCHAR}
   </select>
 
-  <select id="scrollNonClosedByComponentUuid" parameterType="String" resultMap="issueResultMap" fetchSize="${_scrollFetchSize}"
+  <select id="scrollNonClosedByComponentUuid" parameterType="String" resultMap="issueWithoutRuleInfoResultMap" fetchSize="${_scrollFetchSize}"
           resultSetType="FORWARD_ONLY" resultOrdered="true">
     select
-    <include refid="issueColumns"/>
+      <include refid="issueColumnsNoRulesColumn"/>
     from issues i
-    inner join rules r on r.uuid=i.rule_uuid
-    inner join components p on p.uuid=i.component_uuid
-    inner join components root on root.uuid=i.project_uuid
-    left join new_code_reference_issues n on i.kee = n.issue_key
-    left outer join issues_impacts ii on i.kee = ii.issue_key
-    left outer join rules_default_impacts rdi on r.uuid = rdi.rule_uuid
+      inner join components p on p.uuid=i.component_uuid
+      inner join components root on root.uuid=i.project_uuid
+      left join new_code_reference_issues n on i.kee = n.issue_key
+      left outer join issues_impacts ii on i.kee = ii.issue_key
+      left join jira_work_items_resources jwir on jwir.resource_id = i.kee and jwir.resource_type = 'SONAR_ISSUE'
     where
-    i.component_uuid = #{componentUuid,jdbcType=VARCHAR} and
-    i.status &lt;&gt; 'CLOSED'
+      i.component_uuid = #{componentUuid,jdbcType=VARCHAR} and
+      i.status &lt;&gt; 'CLOSED'
     order by
       i.kee
   </select>
 
-  <select id="scrollClosedByComponentUuid" resultMap="issueResultMap" fetchSize="${_scrollFetchSize}" resultSetType="FORWARD_ONLY" resultOrdered="true">
+  <select id="scrollClosedByComponentUuid" resultMap="issueWithoutRuleInfoResultMap" fetchSize="${_scrollFetchSize}" resultSetType="FORWARD_ONLY" resultOrdered="true">
     select
-      <include refid="issueColumns"/>,
+      <include refid="issueColumnsNoRulesColumn"/>,
       ic.change_data as closedChangeData
     from issues i
-    inner join rules r on
-      r.uuid = i.rule_uuid
     inner join components p on
       p.uuid = i.component_uuid
     inner join components root on
@@ -327,8 +381,8 @@
       i.kee = n.issue_key
     left outer join issues_impacts ii on
       i.kee = ii.issue_key
-    left outer join rules_default_impacts rdi on
-      r.uuid = rdi.rule_uuid
+    left join jira_work_items_resources jwir on
+      jwir.resource_id = i.kee and jwir.resource_type = 'SONAR_ISSUE'
     where
       i.component_uuid = #{componentUuid,jdbcType=VARCHAR}
       and i.status = 'CLOSED'
@@ -387,7 +441,8 @@
       i.from_sonarqube_update as fromSonarQubeUpdate,
       <include refid="issueImpactsColumns"/>
       <include refid="ruleDefaultImpactsColumns"/>
-      <include refid="isNewCodeReferenceIssue"/>
+      <include refid="isNewCodeReferenceIssue"/>,
+      <include refid="linkedTicketStatus"/>
     from issues i
     inner join rules r on r.uuid = i.rule_uuid
     inner join components c on c.uuid = i.component_uuid
@@ -395,6 +450,7 @@
     left join new_code_reference_issues n on n.issue_key = i.kee
     left outer join issues_impacts ii on i.kee = ii.issue_key
     left outer join rules_default_impacts rdi on r.uuid = rdi.rule_uuid
+    left join jira_work_items_resources jwir on jwir.resource_id = i.kee and jwir.resource_type = 'SONAR_ISSUE'
     <where>
       <if test="branchUuid != null">
             and c.branch_uuid = #{branchUuid,jdbcType=VARCHAR} and i.project_uuid = #{branchUuid,jdbcType=VARCHAR}
@@ -427,6 +483,7 @@
     left join new_code_reference_issues n on i.kee = n.issue_key
     left outer join issues_impacts ii on i.kee = ii.issue_key
     left outer join rules_default_impacts rdi on r.uuid = rdi.rule_uuid
+    left join jira_work_items_resources jwir on jwir.resource_id = i.kee and jwir.resource_type = 'SONAR_ISSUE'
     where i.kee in
     <foreach collection="list" open="(" close=")" item="key" separator=",">
       #{key,jdbcType=VARCHAR}
@@ -443,6 +500,7 @@
     left join new_code_reference_issues n on i.kee = n.issue_key
     left outer join issues_impacts ii on i.kee = ii.issue_key
     left outer join rules_default_impacts rdi on r.uuid = rdi.rule_uuid
+    left join jira_work_items_resources jwir on jwir.resource_id = i.kee and jwir.resource_type = 'SONAR_ISSUE'
     where
       i.kee in
         <foreach collection="keys" open="(" close=")" item="key" separator=",">
@@ -715,7 +773,8 @@
     <include refid="issueImpactsColumns"/>
     <include refid="ruleDefaultImpactsColumns"/>
     i.clean_code_attribute as cleanCodeAttribute,
-    r.clean_code_attribute as ruleCleanCodeAttribute
+    r.clean_code_attribute as ruleCleanCodeAttribute,
+    <include refid="linkedTicketStatus"/>
   </sql>
 
   <select id="selectByBranch" parameterType="map" resultMap="issueResultMap" resultOrdered="true">
@@ -728,6 +787,7 @@
         left join users u on i.assignee = u.uuid
         left outer join issues_impacts ii on i.kee = ii.issue_key
         left outer join rules_default_impacts rdi on r.uuid = rdi.rule_uuid
+        left join jira_work_items_resources jwir on jwir.resource_id = i.kee and jwir.resource_type = 'SONAR_ISSUE'
     where
       <if test="keys.size() > 0">
         i.kee IN

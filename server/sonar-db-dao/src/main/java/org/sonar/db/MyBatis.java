@@ -79,6 +79,7 @@ import org.sonar.db.issue.IssueChangeMapper;
 import org.sonar.db.issue.IssueDto;
 import org.sonar.db.issue.IssueFixedMapper;
 import org.sonar.db.issue.IssueMapper;
+import org.sonar.db.issue.IssueWithoutRuleInfoDto;
 import org.sonar.db.issue.NewCodeReferenceIssueDto;
 import org.sonar.db.issue.PrIssueDto;
 import org.sonar.db.jira.AtlassianAuthenticationDetailsMapper;
@@ -151,6 +152,7 @@ import org.sonar.db.qualityprofile.QProfileEditGroupsMapper;
 import org.sonar.db.qualityprofile.QProfileEditUsersMapper;
 import org.sonar.db.qualityprofile.QualityProfileExportMapper;
 import org.sonar.db.qualityprofile.QualityProfileMapper;
+import org.sonar.db.report.IssueStatsByRuleKeyMapper;
 import org.sonar.db.report.RegulatoryReportMapper;
 import org.sonar.db.report.ReportScheduleMapper;
 import org.sonar.db.report.ReportSubscriptionMapper;
@@ -233,6 +235,7 @@ public class MyBatis {
     confBuilder.loadAlias("KeyLongValue", KeyLongValue.class);
     confBuilder.loadAlias("Impact", ImpactDto.class);
     confBuilder.loadAlias("Issue", IssueDto.class);
+    confBuilder.loadAlias("IssueWithoutRuleInfo", IssueWithoutRuleInfoDto.class);
     confBuilder.loadAlias("NewCodeReferenceIssue", NewCodeReferenceIssueDto.class);
     confBuilder.loadAlias("ProjectMeasure", ProjectMeasureDto.class);
     confBuilder.loadAlias("LargestBranchNclocDto", LargestBranchNclocDto.class);
@@ -310,6 +313,7 @@ public class MyBatis {
       IssueChangeMapper.class,
       IssueMapper.class,
       IssueFixedMapper.class,
+      IssueStatsByRuleKeyMapper.class,
       JiraProjectBindingMapper.class,
       JiraOrganizationBindingMapper.class,
       JiraOrganizationBindingPendingMapper.class,

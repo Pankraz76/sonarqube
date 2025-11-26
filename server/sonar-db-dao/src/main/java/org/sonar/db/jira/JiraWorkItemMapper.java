@@ -57,4 +57,10 @@ public interface JiraWorkItemMapper {
 
   int countAll();
 
+  int countDistinctResourcesByType(String resourceType);
+
+  int countDistinctCreators();
+
+  int countBySonarProjectId(String sonarProjectId);
+
 }

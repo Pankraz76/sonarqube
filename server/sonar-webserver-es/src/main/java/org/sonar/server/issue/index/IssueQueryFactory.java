@@ -139,6 +139,7 @@ public class IssueQueryFactory {
         .issueStatuses(request.getIssueStatuses())
         .resolved(request.getResolved())
         .prioritizedRule(request.getPrioritizedRule())
+        .linkedTicketStatuses(request.getLinkedTicketStatuses())
         .fromSonarQubeUpdate(request.getFromSonarQubeUpdate())
         .rules(ruleDtos)
         .ruleUuids(ruleUuids)
